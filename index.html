@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kapitza's Pendulum</title>
+<meta name="description" content="Shake a pendulum's pivot fast enough and it balances upside down. Play with a live simulation, an exact stability map, and the physics of Kapitza's pendulum.">
+<meta property="og:title" content="Kapitza's Pendulum">
+<meta property="og:description" content="Shake a pendulum fast enough and it balances upside down. Try it.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#f2f4f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c111b" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..650;1,8..60,400..500&display=swap">
+<style>
+/* Layout: a lab "bench" up top (live pendulum + drive map + controls), then one reading column of notes with live figures. */
+:root {
+  --paper: #f2f4f8;
+  --panel: #ffffff;
+  --sunk: #f5f7fb;
+  --ink: #131a2c;
+  --ink-2: #48526a;
+  --ink-3: #79829a;
+  --rule: #d9dfea;
+  --grid: rgba(36, 60, 130, 0.065);
+  --accent: #2545c2;
+  --accent-soft: rgba(37, 69, 194, 0.10);
+  --on-accent: #ffffff;
+  --stable: #0a7f5f;
+  --stable-soft: rgba(10, 127, 95, 0.12);
+  --danger: #c4361e;
+  --danger-soft: rgba(196, 54, 30, 0.11);
+  --pump: #a86a00;
+  --rod: #1b2233;
+  --bob: #b0691d;
+  --rail: #98a1b4;
+  --link-1: #b0691d;
+  --link-2: #2545c2;
+  --link-3: #8a3dae;
+  --map-stable: #4fb791;
+  --map-pump: #f1c463;
+  --shadow: 0 1px 2px rgba(19, 26, 44, 0.06), 0 10px 30px rgba(19, 26, 44, 0.08);
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0c111b; --panel: #131a28; --sunk: #0f1522; --ink: #e6ebf5; --ink-2: #a5b0c6; --ink-3: #75819a;
+    --rule: #263048; --grid: rgba(160, 185, 255, 0.06); --accent: #8ea5ff; --accent-soft: rgba(142, 165, 255, 0.14);
+    --on-accent: #0c111b; --stable: #45cf9f; --stable-soft: rgba(69, 207, 159, 0.15); --danger: #ff7f63;
+    --danger-soft: rgba(255, 127, 99, 0.14); --pump: #f2b84b; --rod: #dde3ef; --bob: #e7a95a; --rail: #5b667e;
+    --link-1: #e7a95a; --link-2: #8ea5ff; --link-3: #cf9ff2; --map-stable: #1d8a66; --map-pump: #8c600f;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0c111b; --panel: #131a28; --sunk: #0f1522; --ink: #e6ebf5; --ink-2: #a5b0c6; --ink-3: #75819a;
+  --rule: #263048; --grid: rgba(160, 185, 255, 0.06); --accent: #8ea5ff; --accent-soft: rgba(142, 165, 255, 0.14);
+  --on-accent: #0c111b; --stable: #45cf9f; --stable-soft: rgba(69, 207, 159, 0.15); --danger: #ff7f63;
+  --danger-soft: rgba(255, 127, 99, 0.14); --pump: #f2b84b; --rod: #dde3ef; --bob: #e7a95a; --rail: #5b667e;
+  --link-1: #e7a95a; --link-2: #8ea5ff; --link-3: #cf9ff2; --map-stable: #1d8a66; --map-pump: #8c600f;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.62;
+}
+img, video, svg, canvas { max-width: 100%; }
+a { color: var(--accent); text-underline-offset: 3px; }
+[hidden] { display: none !important; }
+.wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------- masthead + hero ---------- */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; padding-block: 18px 6px; }
+.brand {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-family: var(--font-display); font-stretch: 118%; font-weight: 750;
+  font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink); text-decoration: none;
+}
+.brand svg { width: 24px; height: 24px; flex: none; }
+.top nav { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--font-display); font-size: 0.86rem; }
+.top nav a { color: var(--ink-2); text-decoration: none; }
+.top nav a:hover { color: var(--ink); text-decoration: underline; }
+.hero { padding-block: 26px 24px; display: grid; gap: 12px; max-width: 780px; }
+.eyebrow {
+  margin: 0; font-family: var(--font-display); font-size: 0.74rem; font-weight: 650;
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent);
+}
+h1 {
+  margin: 0; font-family: var(--font-display); font-stretch: 112%; font-weight: 800;
+  font-size: clamp(2.3rem, 5.6vw, 4rem); line-height: 1.02; letter-spacing: -0.015em; text-wrap: balance;
+}
+.lede { margin: 0; font-size: 1.18rem; color: var(--ink-2); max-width: 64ch; }
+
+/* ---------- the bench ---------- */
+.bench {
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 16px; box-shadow: var(--shadow);
+  padding: 16px; display: grid; grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr); gap: 16px 22px;
+}
+.bench-col { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.stage { position: relative; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--panel); }
+.stage canvas { display: block; width: 100%; aspect-ratio: 5 / 4; touch-action: pan-y; cursor: grab; }
+.stage canvas.dragging { cursor: grabbing; }
+.status {
+  position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 8px;
+  padding: 5px 11px 5px 9px; border-radius: 999px; border: 1px solid var(--rule);
+  background: var(--panel); background: color-mix(in srgb, var(--panel) 86%, transparent);
+  font-family: var(--font-display); font-size: 0.82rem; font-weight: 650; pointer-events: none;
+}
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-3); flex: none; }
+[data-state="up"] .dot { background: var(--stable); }
+[data-state="fall"] .dot { background: var(--danger); }
+[data-state="swing"] .dot { background: var(--pump); }
+[data-state="hold"] .dot { background: var(--accent); }
+.uptime { font-family: var(--font-mono); font-weight: 400; font-size: 0.76rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: space-between; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 8px;
+  border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer;
+  font-family: var(--font-display); font-weight: 650; font-size: 0.88rem; line-height: 1.1;
+}
+.btn:hover { border-color: var(--ink-3); }
+.btn:focus-visible, .chip:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.drive[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.drive .lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+.btn.drive[aria-pressed="true"] .lamp { background: var(--on-accent); }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; position: relative; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label {
+  padding: 7px 10px; cursor: pointer; color: var(--ink-2); border-left: 1px solid var(--rule);
+  font-family: var(--font-display); font-size: 0.82rem; font-weight: 650; line-height: 1.15; white-space: nowrap;
+}
+.seg label:first-of-type { border-left: 0; }
+.seg input:checked + label { background: var(--accent-soft); color: var(--accent); }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chart-wrap { display: grid; gap: 4px; }
+.chart { display: block; width: 100%; height: 96px; border: 1px solid var(--rule); border-radius: 10px; }
+.cap { display: flex; justify-content: space-between; gap: 12px; font-family: var(--font-display); font-size: 0.76rem; color: var(--ink-3); }
+.cap .keys { display: flex; gap: 12px; }
+.cap .keys i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+
+.block-title {
+  margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  font-family: var(--font-display); font-weight: 750; font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2);
+}
+.block-title span { font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink-3); font-size: 0.78rem; }
+.map { display: block; width: 100%; aspect-ratio: 4 / 3; border: 1px solid var(--rule); border-radius: 10px; touch-action: pan-y; cursor: crosshair; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--font-display); font-size: 0.76rem; color: var(--ink-2); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+.legend i.dash { height: 0; border-top: 2px dashed var(--ink-2); border-radius: 0; vertical-align: 3px; width: 16px; }
+.verdict {
+  margin: 0; padding: 8px 11px; border-radius: 8px; font-family: var(--font-display); font-size: 0.88rem; font-weight: 650;
+  background: var(--stable-soft); color: var(--stable);
+}
+.verdict[data-ok="no"] { background: var(--danger-soft); color: var(--danger); }
+.verdict[data-ok="off"] { background: var(--sunk); color: var(--ink-2); }
+.verdict small { display: block; font-weight: 500; font-size: 0.78rem; color: var(--ink-2); }
+.sliders { display: grid; gap: 9px; }
+.slider { display: grid; grid-template-columns: 6.6em minmax(0, 1fr) 5.4em; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 0.86rem; }
+.slider label, .slider .lbl { color: var(--ink-2); font-weight: 650; }
+.slider output { font-family: var(--font-mono); font-size: 0.82rem; text-align: right; font-variant-numeric: tabular-nums; }
+input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); }
+.row2 { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.row2 .slider { flex: 1 1 220px; grid-template-columns: 4.6em minmax(0, 1fr) 4.4em; }
+.readouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.readout { display: grid; gap: 1px; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sunk); min-width: 0; }
+.readout span { font-family: var(--font-display); font-size: 0.7rem; color: var(--ink-3); }
+.readout b { font-family: var(--font-mono); font-weight: 500; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.tries { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-top: 1px solid var(--rule); padding-top: 14px; }
+.tries > span { font-family: var(--font-display); font-weight: 750; font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); margin-right: 4px; }
+.chip {
+  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer;
+  font-family: var(--font-display); font-size: 0.84rem; font-weight: 650; line-height: 1.2;
+}
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+.chip.ghost { color: var(--ink-2); }
+
+/* ---------- notes ---------- */
+.notes { max-width: 720px; margin: 0 auto; padding-block: 52px 24px; }
+.notes section { padding-block: 30px; border-top: 1px solid var(--rule); }
+.notes section:first-child { border-top: 0; padding-top: 0; }
+.notes h2 {
+  margin: 0 0 12px; font-family: var(--font-display); font-stretch: 108%; font-weight: 760;
+  font-size: 1.8rem; line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance;
+}
+.notes h3 { margin: 22px 0 6px; font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; }
+.notes p { margin: 0 0 14px; }
+.notes b { font-weight: 650; }
+.notes var, .eq var { font-style: italic; }
+.steps { margin: 0 0 16px; padding-left: 1.4em; }
+.steps li { margin-bottom: 10px; padding-left: 4px; }
+.try-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.eq {
+  margin: 6px 0 18px; padding: 14px 16px; text-align: center; font-size: 1.22rem; overflow-x: auto; white-space: nowrap;
+  background: var(--sunk); border: 1px solid var(--rule); border-radius: 10px;
+}
+.root { display: inline-block; border-top: 1.5px solid currentColor; padding: 0 3px; line-height: 1.25; }
+.figure { margin: 20px 0 22px; }
+.figure figcaption { margin-top: 8px; font-family: var(--font-display); font-size: 0.8rem; line-height: 1.45; color: var(--ink-3); }
+.why-svg { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; }
+.why-svg text { font-family: var(--font-display); font-size: 13px; fill: var(--ink-2); }
+.why-svg .ttl { font-size: 14px; font-weight: 700; fill: var(--ink); }
+.why-svg .t-ok { fill: var(--stable); font-weight: 700; }
+.why-svg .t-bad { fill: var(--danger); font-weight: 700; }
+.s-rod { stroke: var(--rod); stroke-width: 4; stroke-linecap: round; fill: none; }
+.s-ghost { stroke: var(--ink-3); stroke-width: 2; stroke-dasharray: 5 5; fill: none; opacity: 0.7; }
+.s-guide { stroke: var(--ink-3); stroke-width: 1.2; stroke-dasharray: 3 4; fill: none; }
+.s-rail { stroke: var(--rail); stroke-width: 1.5; fill: none; }
+.s-bracket { stroke: var(--ink-2); stroke-width: 1.5; fill: none; }
+.s-ok { stroke: var(--stable); stroke-width: 3.5; stroke-linecap: round; fill: none; }
+.s-bad { stroke: var(--danger); stroke-width: 3.5; stroke-linecap: round; fill: none; }
+.f-ok { fill: var(--stable); } .f-bad { fill: var(--danger); } .f-bob { fill: var(--bob); } .f-rod { fill: var(--rod); } .f-panel { fill: var(--panel); }
+.land { padding: 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); display: grid; gap: 10px; }
+.land canvas { display: block; width: 100%; height: 230px; }
+.land .slider { grid-template-columns: 6.6em minmax(0, 1fr) 5.4em; }
+.land-read { margin: 0; font-family: var(--font-display); font-size: 0.86rem; color: var(--ink-2); }
+.land-read b { font-family: var(--font-mono); font-weight: 500; color: var(--ink); }
+.land-read .ok { color: var(--stable); font-weight: 650; } .land-read .bad { color: var(--danger); font-weight: 650; }
+.video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #000; border: 1px solid var(--rule); }
+details { border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); padding: 2px 18px; }
+summary { cursor: pointer; padding-block: 12px; font-family: var(--font-display); font-weight: 700; font-size: 1.02rem; }
+details ul { margin: 4px 0 16px; padding-left: 1.2em; }
+details li { margin-bottom: 10px; }
+code { font-family: var(--font-mono); font-size: 0.88em; }
+footer { border-top: 1px solid var(--rule); margin-top: 12px; padding-block: 22px 40px; font-family: var(--font-display); font-size: 0.84rem; color: var(--ink-3); display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+noscript p { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--danger-soft); color: var(--danger); font-family: var(--font-display); }
+
+/* ---------- mini player that follows you down the page ---------- */
+.pip {
+  position: fixed; z-index: 30; width: 172px;
+  right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden;
+}
+.pip canvas { display: block; width: 100%; aspect-ratio: 1 / 1; cursor: pointer; }
+.pip-bar { display: flex; align-items: center; gap: 7px; padding: 5px 5px 5px 10px; border-top: 1px solid var(--rule); font-family: var(--font-display); font-size: 0.76rem; font-weight: 650; }
+.pip-bar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pip-close { margin-left: auto; flex: none; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-3); font-size: 1.15rem; line-height: 1; cursor: pointer; }
+.pip-close:hover { background: var(--sunk); color: var(--ink); }
+
+@media (max-width: 1180px) { .pip { width: 136px; } }
+@media (max-width: 940px) {
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .stage canvas { aspect-ratio: 1 / 1; max-height: 72vh; }
+}
+@media (max-width: 560px) {
+  .bench { padding: 10px; border-radius: 12px; }
+  .slider { grid-template-columns: 5.6em minmax(0, 1fr) 4.9em; gap: 8px; }
+  .land .slider { grid-template-columns: 5.6em minmax(0, 1fr) 4.9em; }
+  .readout b { font-size: 0.86rem; }
+  .seg label { padding: 7px 8px; font-size: 0.78rem; }
+  .pip { width: 116px; }
+  .notes h2 { font-size: 1.5rem; }
+  .eq { font-size: 1.05rem; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--accent)"/><path d="M16 24 L20.5 8.5" stroke="var(--on-accent)" stroke-width="2.6" stroke-linecap="round"/><circle cx="20.8" cy="7.6" r="3.9" fill="var(--bob)"/><rect x="11" y="22.5" width="10" height="5" rx="1.5" fill="var(--on-accent)"/><path d="M6.5 21.5h3M6.5 28.5h3M22.5 21.5h3M22.5 28.5h3" stroke="var(--on-accent)" stroke-width="1.6" stroke-linecap="round" opacity="0.65"/></svg>
+      Kapitza's Pendulum
+    </a>
+    <nav aria-label="Sections">
+      <a href="#why">Why it works</a>
+      <a href="#map-notes">The map</a>
+      <a href="#stacks">Stacks</a>
+      <a href="#lab">In the lab</a>
+      <a href="#beyond">Beyond pendulums</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <p class="eyebrow">Classical mechanics you can play with</p>
+    <h1>Shake it, and it stands up.</h1>
+    <p class="lede">Hold a pendulum upside down and it falls over. Shake its pivot up and down fast enough and it stays up, and when you knock it, it swings back to vertical. This is Kapitza's pendulum. The one below runs on the real equations of motion, so drag it, poke it, and change how it's shaken.</p>
+    <noscript><p>The simulator needs JavaScript. The explanations below still work without it.</p></noscript>
+  </div>
+
+  <section class="bench" id="bench" aria-label="Pendulum simulator">
+    <div class="bench-col">
+      <div class="stage">
+        <canvas id="stage" role="img" aria-label="Animated pendulum on a shaking pivot. Drag it to move it."></canvas>
+        <div class="status" id="status" data-state="up"><span class="dot"></span><span id="status-text">Balancing upside down</span><span class="uptime" id="uptime"></span></div>
+        <p class="sr" id="status-live" aria-live="polite"></p>
+      </div>
+      <div class="controls">
+        <div class="btns">
+          <button class="btn drive" id="btn-drive" type="button" aria-pressed="true"><span class="lamp"></span><span id="drive-label">Shaking on</span></button>
+          <button class="btn" id="btn-flip" type="button">Flip upright</button>
+          <button class="btn" id="btn-poke" type="button">Poke</button>
+          <button class="btn" id="btn-pause" type="button">Pause</button>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="Playback">
+          <input type="radio" name="view" id="view-real" value="real" checked><label for="view-real">Real time</label>
+          <input type="radio" name="view" id="view-slow8" value="slow8"><label for="view-slow8">8× slower</label>
+          <input type="radio" name="view" id="view-slow50" value="slow50"><label for="view-slow50">50× slower</label>
+          <input type="radio" name="view" id="view-strobe" value="strobe"><label for="view-strobe">Strobe</label>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas class="chart" id="chart" role="img" aria-label="Tilt of each link from vertical over the last eight seconds"></canvas>
+        <div class="cap"><span>Tilt from vertical, last 8 seconds of playback</span><span class="keys" id="chart-keys"></span></div>
+      </div>
+    </div>
+
+    <div class="bench-col">
+      <p class="block-title">Drive map <span>click or drag to choose the shaking</span></p>
+      <canvas class="map" id="map" role="img" aria-label="Stability map of shaking frequency against amplitude. Click to choose a point."></canvas>
+      <div class="legend">
+        <span><i style="background: var(--map-stable)"></i>stays upside down</span>
+        <span><i style="background: var(--map-pump)"></i>even hanging, it starts swinging</span>
+        <span><i class="dash"></i>Kapitza's rule</span>
+      </div>
+      <p class="verdict" id="verdict">Stable upside down</p>
+      <div class="sliders">
+        <div class="slider"><label for="f-range">Frequency</label><input type="range" id="f-range" min="0" max="1000" step="1"><output id="f-out" for="f-range"></output></div>
+        <div class="slider"><label for="a-range">Amplitude</label><input type="range" id="a-range" min="0" max="1000" step="1"><output id="a-out" for="a-range"></output></div>
+        <div class="slider"><label for="l-range">Link length</label><input type="range" id="l-range" min="0" max="1000" step="1"><output id="l-out" for="l-range"></output></div>
+        <div class="row2">
+          <div class="seg" role="radiogroup" aria-label="Number of links">
+            <input type="radio" name="links" id="links-1" value="1" checked><label for="links-1">1 link</label>
+            <input type="radio" name="links" id="links-2" value="2"><label for="links-2">2</label>
+            <input type="radio" name="links" id="links-3" value="3"><label for="links-3">3</label>
+          </div>
+          <div class="slider"><label for="g-range">Friction</label><input type="range" id="g-range" min="0" max="200" step="1"><output id="g-out" for="g-range"></output></div>
+        </div>
+      </div>
+      <div class="readouts">
+        <div class="readout"><span>Pivot top speed</span><b id="r-speed"></b></div>
+        <div class="readout"><span>Kapitza's rule needs</span><b id="r-need"></b></div>
+        <div class="readout"><span>Peak acceleration</span><b id="r-accel"></b></div>
+      </div>
+    </div>
+
+    <div class="tries">
+      <span>Try</span>
+      <button class="chip" type="button" data-scenario="off">Turn the shaking off</button>
+      <button class="chip" type="button" data-scenario="above">Barely enough</button>
+      <button class="chip" type="button" data-scenario="below">Not quite enough</button>
+      <button class="chip" type="button" data-scenario="toomuch">Too much</button>
+      <button class="chip" type="button" data-scenario="pump">Pump a swing</button>
+      <button class="chip" type="button" data-scenario="two">Two links</button>
+      <button class="chip" type="button" data-scenario="three">Three links</button>
+      <button class="chip" type="button" data-scenario="lab">Our lab rotor</button>
+      <button class="chip ghost" type="button" data-scenario="reset">Reset</button>
+    </div>
+  </section>
+</div>
+
+<main class="wrap">
+  <article class="notes">
+    <section id="look">
+      <h2>What you're looking at</h2>
+      <p>The pivot is the small block on the vertical rail. In the starting setup it moves up and down by 15 mm, 30 times a second. That's too fast for your eye, so in real-time view it's a blur, the same way a real one looks. Choose <b>8× slower</b> to watch each shake, or <b>Strobe</b>, which shows the pendulum once per shake the way a strobe lamp does in the lab. Under the strobe the pivot looks frozen and you see only the slow part of the motion: the rod rocking around vertical a little less than once a second, and gradually settling.</p>
+      <p>The trace under the pendulum is its tilt from vertical. Drag the pendulum to move it and let go, or press <b>Poke</b> to knock it.</p>
+      <div class="try-row">
+        <button class="chip" type="button" data-view="slow8">8× slower</button>
+        <button class="chip" type="button" data-view="strobe">Strobe</button>
+        <button class="chip ghost" type="button" data-view="real">Back to real time</button>
+      </div>
+    </section>
+
+    <section id="why">
+      <h2>Why doesn't it fall?</h2>
+      <p>Shaking doesn't push the pendulum up on average. The pivot spends as much time accelerating downward as upward. What matters is that the rod's lean changes in step with the shaking.</p>
+      <figure class="figure">
+        <svg class="why-svg" viewBox="0 0 640 324" role="img" aria-labelledby="why-title why-desc">
+          <title id="why-title">The two halves of one shake</title>
+          <desc id="why-desc">Left: the pivot is at the top of its stroke, the rod leans more, and the bob is flung upward, pulling the rod toward vertical with a long lever arm. Right: the pivot is at the bottom of its stroke, the rod leans less, and the bob is pushed down with a short lever arm.</desc>
+          <g>
+            <line class="s-guide" x1="150" y1="44" x2="150" y2="240"/>
+            <line class="s-bracket" x1="150" y1="38" x2="211" y2="38"/>
+            <line class="s-bracket" x1="150" y1="32" x2="150" y2="44"/>
+            <line class="s-bracket" x1="211" y1="32" x2="211" y2="44"/>
+            <text x="180.5" y="25" text-anchor="middle">long lever arm</text>
+            <line class="s-rail" x1="142" y1="226" x2="142" y2="290"/>
+            <line class="s-rail" x1="158" y1="226" x2="158" y2="290"/>
+            <line class="s-ghost" x1="150" y1="258" x2="196.4" y2="115.3"/>
+            <line class="s-rod" x1="150" y1="247" x2="211" y2="110"/>
+            <rect class="f-rod" x="138" y="240" width="24" height="14" rx="3"/>
+            <circle class="f-panel" cx="150" cy="247" r="3.2"/>
+            <circle class="f-bob" cx="211" cy="110" r="12"/>
+            <line class="s-ok" x1="211" y1="94" x2="211" y2="62"/>
+            <polygon class="f-ok" points="211,49 203,63 219,63"/>
+            <text class="t-ok" x="224" y="74">flung up</text>
+            <text x="224" y="91">pulls it upright</text>
+            <text class="ttl" x="150" y="314" text-anchor="middle">Pivot at the top of its stroke</text>
+          </g>
+          <g transform="translate(330 0)">
+            <line class="s-guide" x1="150" y1="44" x2="150" y2="256"/>
+            <line class="s-guide" x1="181.2" y1="44" x2="181.2" y2="102"/>
+            <line class="s-bracket" x1="150" y1="38" x2="181.2" y2="38"/>
+            <line class="s-bracket" x1="150" y1="32" x2="150" y2="44"/>
+            <line class="s-bracket" x1="181.2" y1="32" x2="181.2" y2="44"/>
+            <text x="165.6" y="25" text-anchor="middle">short lever arm</text>
+            <line class="s-rail" x1="142" y1="226" x2="142" y2="290"/>
+            <line class="s-rail" x1="158" y1="226" x2="158" y2="290"/>
+            <line class="s-ghost" x1="150" y1="258" x2="196.4" y2="115.3"/>
+            <line class="s-rod" x1="150" y1="263" x2="181.2" y2="116.3"/>
+            <rect class="f-rod" x="138" y="256" width="24" height="14" rx="3"/>
+            <circle class="f-panel" cx="150" cy="263" r="3.2"/>
+            <circle class="f-bob" cx="181.2" cy="116.3" r="12"/>
+            <line class="s-bad" x1="181.2" y1="132" x2="181.2" y2="164"/>
+            <polygon class="f-bad" points="181.2,177 173.2,163 189.2,163"/>
+            <text class="t-bad" x="196" y="150">slammed down</text>
+            <text x="196" y="167">tips it over</text>
+            <text class="ttl" x="150" y="314" text-anchor="middle">Pivot at the bottom of its stroke</text>
+          </g>
+        </svg>
+        <figcaption>One shake, two moments. Dashed: the average position. The difference in lean is exaggerated here; in the simulator it's a few percent.</figcaption>
+      </figure>
+      <ol class="steps">
+        <li><b>Top of the stroke.</b> The pivot stops and reverses, so the bob is flung upward, which pulls the rod back toward vertical. The pivot has just risen under the bob, and a rigid rod can push the bob along its length but not sideways, so at this moment the rod leans a little more than average. More lean gives this pull more leverage.</li>
+        <li><b>Bottom of the stroke.</b> The bob is slammed downward, which tips the rod further over. But now the rod leans a little less, so this push gets less leverage.</li>
+      </ol>
+      <p>The pull wins on every shake. Averaged over many shakes, the shaking steers the rod toward the line it's shaken along, pointing either up or down. Pyotr Kapitza wrote this as an extra term in the pendulum's potential energy:</p>
+      <div class="eq"><var>U</var>(<var>θ</var>) = −<var>m</var><var>g</var><var>ℓ</var> cos <var>θ</var> + ¼ <var>m</var><var>a</var><sup>2</sup><var>ω</var><sup>2</sup> sin<sup>2</sup><var>θ</var></div>
+      <p>Here <var>θ</var> is the angle from straight down, <var>a</var> is the shaking amplitude, and <var>ω</var> = 2π<var>f</var>. The first term is gravity, with a valley at the bottom and a hill at the top. The second is the shaking, with valleys at both the bottom and the top. When the shaking term is big enough, a dip opens in the top of the hill and the pendulum can sit in it. Move the slider and watch. The ball is the pendulum from the simulator.</p>
+      <figure class="figure land">
+        <canvas id="land" role="img" aria-label="Potential energy against tilt from upright, with and without shaking"></canvas>
+        <div class="slider"><label for="land-a">Amplitude</label><input type="range" id="land-a" min="0" max="1000" step="1"><output id="land-a-out" for="land-a"></output></div>
+        <p class="land-read" id="land-read"></p>
+        <figcaption>Potential energy against tilt from upright, for the simulator's current pendulum and frequency. Dashed: gravity alone. Solid: gravity plus the averaged effect of the shaking.</figcaption>
+      </figure>
+      <div class="try-row">
+        <button class="chip" type="button" data-scenario="off">Turn the shaking off</button>
+        <button class="chip" type="button" data-scenario="on">Shaking on, flip upright</button>
+      </div>
+    </section>
+
+    <section id="rule">
+      <h2>Kapitza's rule</h2>
+      <p>The dip at the top appears when</p>
+      <div class="eq"><var>a</var><var>ω</var> &gt; √<span class="root">2<var>g</var><var>ℓ</var></span></div>
+      <p>The left side is the pivot's top speed. The right side is how fast a ball is moving after falling a height ℓ. So the rule reads: shake the pivot faster than a ball dropped from the height of the pendulum would be going when it lands.</p>
+      <p id="rule-example"></p>
+      <p>Short pendulums are easier. The speed you need grows only with the square root of the length, so the 3 cm plate in our lab needs about 0.77 m/s, about a third of what a 25 cm pendulum needs.</p>
+      <div class="try-row">
+        <button class="chip" type="button" data-scenario="above">Just above the rule</button>
+        <button class="chip" type="button" data-scenario="below">Just below the rule</button>
+      </div>
+    </section>
+
+    <section id="map-notes">
+      <h2>The map</h2>
+      <p>The drive map beside the simulator covers every combination of shaking frequency and amplitude, on logarithmic axes. It doesn't use Kapitza's approximation. For every pixel, the page solves the linearized equations of motion over one shake and checks whether small wobbles around vertical grow or die out (this is called Floquet analysis). Green means the upside-down position is stable. The dashed line is Kapitza's rule. Click anywhere on the map, or drag the marker, to try that point in the simulator.</p>
+      <p>Kapitza's rule is accurate when the shaking is much faster than the pendulum's own swing. The map shows two things it misses.</p>
+      <h3>Too much shaking</h3>
+      <p>Near the top of the green region the amplitude is a large fraction of the pendulum's length (at high frequency the limit is about 0.45ℓ). The rod's fast quiver then feeds on itself and grows into a flutter at half the shaking frequency, and the pendulum falls.</p>
+      <div class="try-row"><button class="chip" type="button" data-scenario="toomuch">Shake too hard</button></div>
+      <h3>Pumping a swing</h3>
+      <p>In the amber regions, even the hanging pendulum won't stay still. The clearest one is at low frequency, where the pivot goes up and down twice per natural swing. Each shake feeds in a little energy and the swing grows on its own. It's how you pump a playground swing standing up: you crouch and stand twice per swing.</p>
+      <div class="try-row"><button class="chip" type="button" data-scenario="pump">Pump a swing</button></div>
+    </section>
+
+    <section id="stacks">
+      <h2>Stacks of pendulums</h2>
+      <p>The trick also works for two or three pendulums hinged end to end. A chain of N links has N ways to wobble (its normal modes), and the shaking has to hold all of them at once. Near vertical, each mode acts like a single pendulum with a length of its own. For equal links of length ℓ, a double pendulum's modes act like pendulums 1.71ℓ and 0.29ℓ long, and a triple pendulum's like 2.41ℓ, 0.44ℓ and 0.16ℓ. The longest one sets how hard you have to shake, the shortest one is the first to flutter, and the green region shrinks with every link you add. David Acheson and Tom Mullin balanced a triple pendulum this way in 1993.</p>
+      <div class="try-row">
+        <button class="chip" type="button" data-scenario="two">Two links</button>
+        <button class="chip" type="button" data-scenario="three">Three links</button>
+        <button class="chip ghost" type="button" data-scenario="reset">Back to one</button>
+      </div>
+    </section>
+
+    <section id="lab">
+      <h2>In the lab</h2>
+      <figure class="figure">
+        <video class="video" id="lab-video" src="media/rotor_42.5Hz_8x.mp4" poster="media/rotor_poster.jpg" controls muted loop playsinline preload="metadata"></video>
+        <figcaption>Our rotor shaken at 42.5 Hz, filmed at 240 frames per second and played 8× slower. It stands up, gets poked, bounces, and comes back to vertical. The bright flashes are the strobe lamp.</figcaption>
+      </figure>
+      <p>We built a small version. The pendulum is an acrylic plate that turns on a screw through a white post. The post is mounted on an electrodynamic shaker, which works like a heavy-duty loudspeaker: a signal generator and an amplifier drive it up and down at a chosen frequency and amplitude. Stops on each side catch the plate when it falls.</p>
+      <p>A flat plate isn't a point mass on a stick, but it swings like a simple pendulum about 3 cm long, so that's the length to use in the simulator. The simulation leaves out friction in the pivot screw and the stops, so it won't match the video exactly.</p>
+      <div class="try-row"><button class="chip" type="button" data-scenario="lab">Simulate the rotor, 8× slower</button></div>
+    </section>
+
+    <section id="beyond">
+      <h2>Beyond pendulums</h2>
+      <p><b>A short history.</b> Andrew Stephenson described the effect in 1908. Pyotr Kapitza explained it in 1951 by averaging over the fast motion, which is where the formula above comes from. Kapitza later won the 1978 Nobel Prize in Physics for his work on low temperatures.</p>
+      <p><b>Ion traps.</b> Static electric fields can't hold a charged particle in place. Any arrangement that pushes it back in one direction lets it escape in another. Wolfgang Paul's answer was to flip the field back and forth millions of times a second, so that the averaged force pushes the ion back from every side. It's the same averaging that holds up the pendulum, and it earned Paul a share of the 1989 Nobel Prize in Physics.</p>
+      <p><b>Cold atoms.</b> Physicists hold clouds of ultracold atoms in patterns of laser light, and shaking those patterns reshapes the forces the atoms feel. This is called Floquet engineering, and Kapitza's pendulum is its simplest example.</p>
+    </section>
+
+    <section id="how">
+      <details>
+        <summary>How this page works</summary>
+        <ul>
+          <li><b>Equations.</b> In the pivot's frame, the shaking acts like gravity that flickers between <var>g</var> − <var>a</var><var>ω</var><sup>2</sup> and <var>g</var> + <var>a</var><var>ω</var><sup>2</sup> at the shaking frequency. For one link the equation of motion is d<sup>2</sup><var>θ</var>/d<var>t</var><sup>2</sup> = −(<var>g</var> − <var>a</var><var>ω</var><sup>2</sup> cos <var>ωt</var>) sin <var>θ</var> / <var>ℓ</var> − <var>γ</var> d<var>θ</var>/d<var>t</var>. Chains use Lagrange's equations for equal point masses on massless rods, solving for all the accelerations at every step.</li>
+          <li><b>Integration.</b> Fourth-order Runge–Kutta with at least 40 steps per shake. The shaking is switched on and off over a few cycles, the way a real amplifier ramps up.</li>
+          <li><b>The map.</b> Near vertical, the chain's wobbles split into normal modes, and each one obeys a damped Mathieu equation. For each pixel the page integrates every mode over one shaking period and finds its Floquet multipliers. The pixel is green when none of them grows from one shake to the next.</li>
+          <li><b>Friction</b> is drag on each bob proportional to its speed relative to the pivot.</li>
+          <li><b>The energy landscape</b> is Kapitza's time-averaged potential, which is accurate when the shaking is fast compared with the swinging.</li>
+          <li>Everything runs in your browser. The code is in <a href="kapitza.js">kapitza.js</a>.</li>
+        </ul>
+      </details>
+    </section>
+  </article>
+</main>
+
+<div class="wrap">
+  <footer>
+    <span>Made for UCSB Physics 29, Fall 2026.</span>
+    <span>Everything on this page is computed live in your browser.</span>
+  </footer>
+</div>
+
+<div class="pip" id="pip" hidden>
+  <canvas id="pip-canvas" role="img" aria-label="Small live view of the pendulum. Click to return to the simulator."></canvas>
+  <div class="pip-bar" data-state="up" id="pip-bar"><span class="dot"></span><span id="pip-text">Balancing upside down</span><button class="pip-close" id="pip-close" type="button" aria-label="Hide the mini player">×</button></div>
+</div>
+
+<script src="kapitza.js"></script>
+</body>
+</html>
